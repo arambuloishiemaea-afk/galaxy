@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starlit Galaxy & Vintage Notebook Confession</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600&family=Caveat:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            vintage: ["'Cormorant Garamond'", "Georgia", "serif"],
+            hand: ["'Caveat'", "cursive"],
+            sans: ["'Inter'", "system-ui", "sans-serif"],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: #05070f;
+      color: #f8fafc;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #galaxy-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #galaxy-canvas:active {
+      cursor: grabbing;
+    }
+
+    #realistic-stars-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .galaxy-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background:
+        radial-gradient(circle at 50% 50%, transparent 45%, rgba(4, 6, 14, 0.68) 100%),
+        linear-gradient(to bottom, rgba(4, 6, 14, 0.45), transparent 22%, transparent 78%, rgba(4, 6, 14, 0.6));
+    }
+
+    /* Vintage paper texture & aged edges */
+    .vintage-paper {
+      background-color: #f3e5c8;
+      background-image:
+        radial-gradient(circle at 18% 20%, rgba(166, 118, 66, 0.14), transparent 42%),
+        radial-gradient(circle at 82% 78%, rgba(133, 88, 43, 0.16), transparent 45%),
+        radial-gradient(circle at 50% 50%, rgba(255, 248, 231, 0.35), rgba(182, 134, 82, 0.14) 95%),
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 31px,
+          rgba(139, 94, 52, 0.14) 32px
+        );
+      box-shadow:
+        inset 0 0 38px rgba(120, 77, 36, 0.24),
+        inset 0 0 8px rgba(92, 56, 22, 0.2),
+        0 20px 50px rgba(0, 0, 0, 0.65);
+      position: relative;
+    }
+
+    .vintage-paper-left {
+      border-right: 1px solid rgba(110, 70, 34, 0.25);
+      box-shadow:
+        inset -16px 0 24px -12px rgba(72, 42, 14, 0.36),
+        inset 0 0 32px rgba(120, 77, 36, 0.2),
+        0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    .vintage-paper-right {
+      border-left: 1px solid rgba(255, 249, 235, 0.55);
+      box-shadow:
+        inset 16px 0 24px -12px rgba(72, 42, 14, 0.36),
+        inset 0 0 32px rgba(120, 77, 36, 0.2),
+        0 18px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    .notebook-spine {
+      background: linear-gradient(
+        90deg,
+        #2d190c 0%,
+        #59341b 24%,
+        #8a562f 50%,
+        #4e2d16 78%,
+        #241308 100%
+      );
+      box-shadow: 0 0 22px rgba(0, 0, 0, 0.75);
+    }
+
+    /* Sticky note styling */
+    .sticky-note {
+      background: linear-gradient(160deg, #fef08a 0%, #fde047 68%, #facc15 100%);
+      color: #291d0e;
+      box-shadow:
+        0 18px 36px rgba(0, 0, 0, 0.55),
+        0 4px 10px rgba(0, 0, 0, 0.35),
+        inset 0 -8px 16px rgba(180, 130, 12, 0.22);
+      transform-origin: top center;
+    }
+
+    .sticky-tape {
+      background: rgba(255, 252, 232, 0.62);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+      backdrop-filter: blur(2px);
+    }
+
+    @keyframes stickyPopIn {
+      0% {
+        opacity: 0;
+        transform: translateY(-24px) scale(0.9) rotate(-4deg);
+      }
+      70% {
+        opacity: 1;
+        transform: translateY(4px) scale(1.02) rotate(-1deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1) rotate(-1.5deg);
+      }
+    }
+
+    .animate-sticky-pop {
+      animation: stickyPopIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Notebook Page-Flip Animations */
+    @keyframes flipNextSpread {
+      0% {
+        opacity: 1;
+        transform: perspective(1600px) rotateY(0deg) scale(1);
+      }
+      45% {
+        opacity: 0.72;
+        transform: perspective(1600px) rotateY(-14deg) scale(0.985);
+      }
+      50% {
+        opacity: 0.35;
+        transform: perspective(1600px) rotateY(14deg) scale(0.985);
+      }
+      100% {
+        opacity: 1;
+        transform: perspective(1600px) rotateY(0deg) scale(1);
+      }
+    }
+
+    @keyframes flipPrevSpread {
+      0% {
+        opacity: 1;
+        transform: perspective(1600px) rotateY(0deg) scale(1);
+      }
+      45% {
+        opacity: 0.72;
+        transform: perspective(1600px) rotateY(14deg) scale(0.985);
+      }
+      50% {
+        opacity: 0.35;
+        transform: perspective(1600px) rotateY(-14deg) scale(0.985);
+      }
+      100% {
+        opacity: 1;
+        transform: perspective(1600px) rotateY(0deg) scale(1);
+      }
+    }
+
+    .flip-next {
+      animation: flipNextSpread 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .flip-prev {
+      animation: flipPrevSpread 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Vintage spiral binding accent on the left edge of single page */
+    .spiral-binding {
+      background-image: radial-gradient(circle at 12px 16px, #090d16 4px, transparent 4.5px);
+      background-size: 24px 34px;
+      background-repeat: repeat-y;
+    }
+
+    /* Custom subtle scrollbar inside notebook pages */
+    .vintage-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .vintage-scroll::-webkit-scrollbar-track {
+      background: rgba(139, 94, 52, 0.08);
+      border-radius: 9999px;
+    }
+    .vintage-scroll::-webkit-scrollbar-thumb {
+      background: rgba(120, 77, 36, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased text-slate-100 selection:bg-amber-300/30 selection:text-amber-100">
+  <!-- Fullscreen Interactive 3D Galaxy Canvas -->
+  <canvas id="galaxy-canvas"></canvas>
+
+  <!-- Realistic 2D Twinkling Starfield Layer -->
+  <canvas id="realistic-stars-canvas"></canvas>
+
+  <!-- Soft Vignette Overlay -->
+  <div class="galaxy-vignette"></div>
+
+  <!-- Top Minimal Control Bar -->
+  <header class="relative z-20 w-full px-4 sm:px-8 pt-4 pb-2 flex items-center justify-between gap-3">
+    <!-- Local MP3 Audio Elements in boss oma;) folder -->
+    <audio id="audio-always" src="always.mp3" preload="auto"></audio>
+    <audio id="audio-sa-bawat-sandali" src="sa-bawat-sandali.mp3" loop preload="auto"></audio>
+
+    <div class="flex items-center gap-2.5 bg-slate-950/65 backdrop-blur-md border border-white/10 rounded-full px-3.5 py-2 shadow-lg">
+      <span class="relative flex h-2.5 w-2.5">
+        <span id="music-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-300 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-400"></span>
+      </span>
+      <div class="text-xs sm:text-sm leading-tight">
+        <span id="now-playing-title" class="font-medium text-amber-200">Always</span>
+        <span id="now-playing-subtitle" class="text-slate-400 hidden sm:inline"> • Daniel Caesar (Chorus)</span>
+      </div>
+      <span id="chorus-timer-badge" class="ml-1 px-2 py-0.5 rounded-full text-[11px] font-mono bg-amber-400/15 text-amber-200 border border-amber-300/25">
+        0:30
+      </span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button
+        id="toggle-audio-btn"
+        type="button"
+        class="p-2.5 sm:px-3.5 sm:py-2 rounded-full bg-slate-950/65 hover:bg-slate-900/85 active:scale-95 backdrop-blur-md border border-white/10 text-xs font-medium text-slate-200 transition flex items-center gap-1.5 shadow-lg"
+        aria-label="Toggle song playback"
+      >
+        <svg id="audio-icon-play" class="w-4 h-4 text-amber-300 hidden" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+        <svg id="audio-icon-pause" class="w-4 h-4 text-amber-300" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+        </svg>
+        <span id="audio-btn-label" class="hidden sm:inline">Playing</span>
+      </button>
+
+      <button
+        id="back-to-galaxy-btn"
+        type="button"
+        class="hidden px-3.5 py-2 rounded-full bg-slate-950/70 hover:bg-slate-900 active:scale-95 backdrop-blur-md border border-white/15 text-xs font-medium text-amber-200 transition shadow-lg"
+      >
+        ← Galaxy
+      </button>
+    </div>
+  </header>
+
+  <!-- STAGE 1: GALAXY & TOP STICKY NOTE -->
+  <main id="galaxy-stage" class="relative z-10 min-h-[calc(100vh-68px)] w-full flex flex-col items-center justify-between px-4 pt-3 pb-8">
+    <!-- Top Sticky Note (Positioned cleanly at top so the galaxy stays open & unobstructed) -->
+    <div id="sticky-note-container" class="w-full max-w-md mx-auto mt-1 sm:mt-2 z-20 animate-sticky-pop">
+      <div class="sticky-note rounded-2xl p-5 sm:p-6 relative border border-amber-500/30">
+        <!-- Washi tape accent -->
+        <div class="sticky-tape w-24 h-6 rounded-sm mx-auto -mt-8 mb-3 rotate-1"></div>
+
+        <p class="font-hand text-2xl sm:text-[28px] leading-snug text-[#2b1d0e] font-semibold">
+          “I know you ain't reading allat, but I hope you have time to read this haha. Please read it.”
+        </p>
+
+        <div class="mt-4 pt-3 border-t border-amber-900/15 flex items-center justify-between gap-3">
+          <span class="text-[11px] uppercase tracking-widest text-amber-950/70 font-semibold">
+            A Note Before You Turn In
+          </span>
+          <button
+            id="open-notebook-from-sticky-btn"
+            type="button"
+            class="px-4 py-2 rounded-xl bg-[#3b2312] hover:bg-[#261509] active:scale-95 text-amber-100 text-xs sm:text-sm font-medium shadow-md transition flex items-center gap-1.5"
+          >
+            <span>Open Notebook</span>
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle Bottom Hint Pill -->
+    <div class="mt-auto pt-6 flex flex-col items-center gap-2 text-center pointer-events-none">
+      <div class="px-3.5 py-1.5 rounded-full bg-slate-950/55 backdrop-blur-md border border-white/10 text-[11px] sm:text-xs text-slate-300/90">
+        Drag to orbit • Scroll or pinch to zoom • Tap stars to spark light
+      </div>
+    </div>
+  </main>
+
+  <!-- STAGE 2: VINTAGE NOTEBOOK CONFESSION VIEW -->
+  <section
+    id="notebook-stage"
+    class="hidden relative z-10 w-full max-w-3xl mx-auto px-3 sm:px-6 pt-2 pb-10 min-h-[calc(100vh-68px)] flex flex-col justify-center"
+    aria-label="Confession Notebook"
+  >
+    <!-- Single-Page Notebook Container -->
+    <div
+      id="notebook-spread"
+      class="w-full rounded-3xl bg-[#3a2212]/90 p-2 sm:p-4 border border-amber-200/20 shadow-[0_28px_80px_rgba(0,0,0,0.85)] backdrop-blur-md"
+    >
+      <article
+        id="single-page"
+        class="vintage-paper rounded-2xl p-6 sm:p-9 lg:p-10 min-h-[430px] sm:min-h-[530px] flex flex-col justify-between relative overflow-hidden"
+      >
+        <!-- Subtle left spiral edge accent -->
+        <div
+          aria-hidden="true"
+          class="spiral-binding hidden sm:block absolute left-0 top-6 bottom-6 w-7 border-r border-[#8b5e34]/25 pointer-events-none"
+        ></div>
+
+        <div class="sm:pl-5">
+          <div class="flex items-center justify-between text-xs text-[#7a5436]/80 border-b border-[#8b5e34]/20 pb-2.5 mb-5">
+            <span id="page-label" class="font-medium tracking-wide uppercase text-[11px]">Page 1</span>
+            <span id="page-num" class="font-mono">01</span>
+          </div>
+
+          <div
+            id="page-content"
+            class="font-vintage text-lg sm:text-[22px] leading-[1.72] text-[#2c1e16] space-y-4 max-h-[440px] sm:max-h-[475px] overflow-y-auto pr-2 vintage-scroll"
+          ></div>
+
+          <!-- Latin Signoff & Translation on Its Own Next Page After Letter -->
+          <div id="last-page-latin-signoff" class="hidden my-auto py-8 text-center">
+            <p class="font-vintage italic text-2xl sm:text-4xl text-[#4a2c1a] tracking-wide">
+              Stellae me ad te ducunt
+            </p>
+            <div class="w-16 h-px bg-[#8b5e34]/35 mx-auto my-5"></div>
+            <p class="font-vintage text-lg sm:text-xl text-[#5c3a23]/90">
+              “The stars lead me to you.”
+            </p>
+            <p class="font-vintage italic text-base sm:text-lg text-[#7a5436]/85 mt-1">
+              (Ginagabayan ako ng mga bituin patungo sa'yo.)
+            </p>
+          </div>
+        </div>
+
+        <div class="sm:pl-5 pt-4 mt-5 border-t border-[#8b5e34]/20 flex items-center justify-between text-xs text-[#7a5436]">
+          <span class="italic font-vintage text-sm">Starlit Notebook</span>
+          <span id="page-counter" class="font-mono">Page 1 / 13</span>
+        </div>
+        </div>
+
+        <div class="sm:pl-5 pt-4 mt-5 border-t border-[#8b5e34]/20 flex items-center justify-between text-xs text-[#7a5436]">
+          <span class="italic font-vintage text-sm">Starlit Notebook</span>
+          <span id="page-counter" class="font-mono">Page 1 / 12</span>
+        </div>
+      </article>
+    </div>
+
+    <!-- Notebook Flip Controls -->
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-3 px-1">
+      <button
+        id="prev-spread-btn"
+        type="button"
+        class="px-4 py-2.5 rounded-xl bg-slate-950/75 hover:bg-slate-900 disabled:opacity-40 disabled:pointer-events-none active:scale-95 backdrop-blur-md border border-white/15 text-sm font-medium text-amber-100 transition flex items-center gap-2 shadow-lg"
+      >
+        <span aria-hidden="true">←</span>
+        <span>Previous Page</span>
+      </button>
+
+      <!-- Page Dots -->
+      <div id="spread-dots" class="flex flex-wrap items-center justify-center gap-2 max-w-[260px] sm:max-w-none" aria-label="Notebook pages"></div>
+
+      <button
+        id="next-spread-btn"
+        type="button"
+        class="px-4 py-2.5 rounded-xl bg-amber-400/90 hover:bg-amber-300 disabled:opacity-40 disabled:pointer-events-none active:scale-95 text-slate-950 text-sm font-semibold transition flex items-center gap-2 shadow-lg"
+      >
+        <span>Flip Page</span>
+        <span aria-hidden="true">→</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Toast Notification Box (No browser alert()) -->
+  <div
+    id="toast-box"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-full bg-slate-950/90 border border-amber-300/30 text-amber-100 text-xs sm:text-sm shadow-2xl backdrop-blur-md transition-all"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+  <script>
+    /**
+     * Confession Letter broken into clean left/right notebook pages.
+     * No chapter headers above pages; ends with "Stellae me ad te ducunt" after the letter.
+     */
+    const NOTEBOOK_PAGES = [
+      {
+        label: "Page 1",
+        number: "01",
+        paragraphs: [
+          "Hi, I know this might be random, but I just can't help myself from saying this. I tried so many times to hold myself back from sending you this message haha—I wrote countless paragraphs in my notes, only to be too much of a coward to actually hit send. Every time I tried, fear always crept in—partly because I'm afraid of being ignored, but mostly because I already have an idea of what you're going to reply, and I'm scared to hear it. Pero alam mo, simula nung nabasa ko 'yung quote na \"Everything will come to an end, so enjoy your life to the fullest and live with no regrets,\" nagkaroon ako ng courage na sabihing gusto kita."
+        ]
+      },
+      {
+        label: "Page 2",
+        number: "02",
+        paragraphs: [
+          "Siguro halata mo na rin naman, pero 'yon haha—tangina, ano bang magagawa ko? 'Di ko naman mapipigilan 'yung sarili ko na magkagusto sa'yo haha. Tatlong taon na simula nung una kitang nagustuhan, and I still can't believe that it's still you hahahahahahaha! Puta, this is so not me HAHAHA. Kasi 'di ba umalis ka nung Grade 9? Akala ko talaga wala na akong magugustuhan, pero HAHAHA tanginang 'yan, nung nalaman kong bumalik ka na dito, mas lalo akong na-excite—lalo na nung pasukan haha. Nung binalita ni Alex na bumalik ka na tapos nagka-convo tayo no'n, wala na, si ate mo girl 'di na napigilan na ma-excite na naman."
+        ]
+      },
+      {
+        label: "Page 3",
+        number: "03",
+        paragraphs: [
+          "Life is definitely not short, but we can't afford to waste it, 'di ba? So I'm taking the risk na umamin, kahit alam kong walang chance—kasi alam ko naman na baka hindi ka pa ready, o kahit ready ka na, hindi ako 'yung type mo. Kasi 'di ba, sino ba naman ako? I'm just a girl with nothing to be proud of hahahahhasduehigd."
+        ]
+      },
+      {
+        label: "Page 4",
+        number: "04",
+        paragraphs: [
+          "Back when we were just in Grade 8, the first time I saw you felt like seeing bright colors for the very first time in a world that was full of darkness—kumbaga, in my monochrome world, you were the most colorful thing I had ever seen. You were like a star shining brighter than the entire galaxy. Simula kasi nung Grade 8, kapag nag-o-open up ako sa iba, my feelings were invalidated so many times that I started to question if I was even allowed to feel the way I do. But then, nung medyo naging close tayo—o kahit sabihin na natin na napipilitan ka na lang mag-reply dahil sa super kakulitan ko no'n hahah—you never made me feel like I had to worry about my problems alone. Nandiyan ka when things got heavy, and you never invalidated my feelings. You became my safe space at that time; kapag nakakapagsabi ako sa'yo ng problema, gumagaan lahat kasi alam ko na hindi mo ako iju-judge. Though some things changed kasi nawala 'yung closeness natin no'n—'di ko alam kung bakit ka umiwas sa akin—despite that, you have been and will always be my safe space. I wish you could see yourself the way I see you. Maybe then you'd understand why I get so happy over the smallest things you do."
+        ]
+      },
+      {
+        label: "Page 5",
+        number: "05",
+        paragraphs: [
+          "Kaya nalungkot ako nung nalaman kong aalis ka pala no'n, kasi sabi mo sa akin Grade 10 ka pa aalis hahaha, edi nawala 'yung connection natin no'n 'di ba? Tapos nung nalaman kong bumalik ka na pala dito, kinulit ko pa si Lex kung alam niya Facebook mo kasi hindi na kita makausap sa iba mong accounts dahil nag-deact ka o hindi mo na ata ginagamit 'yon. I don't even know kung paano kita nakausap ulit nung Grade 10, but I know in myself that every time I caught even a one-second glimpse of you, ang saya-saya ko na. Tapos 'di ba bigla ulit tayong nagkausap sa chat, and doon mas lalo kitang hinangaan kasi ang gaan-gaan mo pa rin kausap."
+        ]
+      },
+      {
+        label: "Page 6",
+        number: "06",
+        paragraphs: [
+          "You made me fall again—if only you knew, I haven't felt this way for a long time. And if you ask me why I like you? I honestly don't have a single answer for that—I guess it's just the vibe you give me, the smiles you put on my face, and the laughs I get from talking to you. All I know is that you're the reason I'm happy every single day we talk. It's been 3 years, and I'm so proud of myself that I didn't give up on my problems because of you. I think you're not just a silly crush, but someone who makes my heart feel at home. I know it's never just a casual \"like\" anymore when I want to hear your doubts and worries just as much as I want to hear your excitement, your complaints, and even the smallest inconveniences in your day. Even though I know this may not happen because there's no chance for a girl like me to have you, always remember that I can be the person you run to when you need someone to listen. And when life gives you something to celebrate, I can be the one cheering the loudest—the person you can turn to when you have something to be proud of."
+        ]
+      },
+      {
+        label: "Page 7",
+        number: "07",
+        paragraphs: [
+          "Thank you for being the person I can be completely myself with. Thank you for the days when I have chikas and you're always there para makinig HAHAHAHA. Thank you for always making me laugh until my jaw hurts haha—walang araw na hindi ako nauutas kakatawa dahil sa pangra-ragebait mo kay Marluz HAHAHAHA. I love how I can be having the most ordinary day, and then konting kupalan lang natin sa chat makes my whole day better. You probably don't even realize that you brighten someone's day just by being you. I don't think you'll ever understand how much it means to me that I get to have someone who feels like home."
+        ]
+      },
+      {
+        label: "Page 8",
+        number: "08",
+        paragraphs: [
+          "I don't know what you'll think after reading this, but I hope you know that you have the sweetest soul I've ever seen. Words aren't enough to describe how much I like you, but I hope you get my point. And if ever man na hindi na tayo maging close after this, I'd still be grateful na nakilala kita haha. I hope life becomes kinder to you because I don't want to see you suffering. Believe me when I tell you that seeing you happy makes my whole day better. I think I'll always love you no matter what you do, kasi tangina, hatak na hatak ako, bossing, kung paano ka maging ikaw."
+        ]
+      },
+      {
+        label: "Page 9",
+        number: "09",
+        paragraphs: [
+          "Sabi nga nila, love is like the stars—it doesn't matter if we can't reach them, because it's enough to say na may taong nagturo sa'yo na tumingala at maniwalang may liwanag kahit nababalot ka na ng kadiliman. You became the light in my darkness, and thank you for existing—kasi kung nagkataon na hindi kita nakilala, maybe, just maybe, I wouldn't have survived this cruel world. You healed something in me that you didn't break, and I am forever grateful for that ;)) The stars would be proud to know that their atoms created somebody like you."
+        ]
+      },
+      {
+        label: "Page 10",
+        number: "10",
+        paragraphs: [
+          "I hope there comes a day where I finally get to experience the warmth of your flame up close, 'til my essence mixes with yours and turns into a puddle of a new beginning—maybe, someday. I like you even on the days na nandiyan ka o wala ka; patuloy kitang gugustuhin nang walang doubts, and I think there's no end to how much I like you. I've tried to keep my fair distance, yet even the wind carries your smile—the one I have long yearned for. You linger in the sunlight that peeks through the trees, and in the peace that comes at night in every star. You may never see yourself the way my heart has come to see you—as something more precious than words could ever convey."
+        ]
+      },
+      {
+        label: "Page 11",
+        number: "11",
+        paragraphs: [
+          "But if loving you quietly is the only way I'm allowed to keep a piece of you, then maybe I'll keep carrying it—even if it hurts, even if it never leads anywhere, even if all I can ever do is love you from a distance. And if loving you means losing paradise, then you are worth the fall; I'd enter hell just to brag that I felt paradise without ever having to step inside it. Perhaps love is not always found in confessions, but in the quiet understanding of two hearts that feel no need to explain their silence. I hope I get the chance to know you more—and if hindi talaga puwede, always remember that I like you simply because I do, not because I expect you to feel the same way back."
+        ]
+      },
+      {
+        label: "Page 12",
+        number: "12",
+        paragraphs: [
+          "Confessing my feelings to you wasn't an easy decision, but it was a beautiful risk that I dared to take. Even if it may not bloom the way I hoped it would, I'm still thankful that I had the courage to try."
+        ]
+      },
+      {
+        label: "Page 13",
+        number: "13",
+        paragraphs: [],
+        hasLatinSignoff: true
+      }
+    ];
+
+    let currentSpreadIndex = 0;
+    let chorusInterval = null;
+    let chorusSecondsRemaining = 30;
+    let isAudioPlaying = false;
+    let currentTrackMode = "always"; // "always" | "sa-bawat-sandali"
+    let audioCtx = null;
+    let ambientGain = null;
+    let toastTimeout = null;
+    let alwaysAutoStopTimeout = null;
+
+    /**
+     * Returns the <audio> element for the given track mode ("always" | "sa-bawat-sandali").
+     */
+    function getTrackAudioElement(trackMode) {
+      if (trackMode === "sa-bawat-sandali") {
+        return document.getElementById("audio-sa-bawat-sandali");
+      }
+      return document.getElementById("audio-always");
+    }
+
+    /**
+     * Stops both MP3 elements and clears any pending 30-second auto-stop timer.
+     */
+    function stopAllMp3Tracks() {
+      if (alwaysAutoStopTimeout) {
+        clearTimeout(alwaysAutoStopTimeout);
+        alwaysAutoStopTimeout = null;
+      }
+
+      const alwaysEl = document.getElementById("audio-always");
+      const sandaliEl = document.getElementById("audio-sa-bawat-sandali");
+
+      [alwaysEl, sandaliEl].forEach((el) => {
+        if (!el) return;
+        try {
+          el.pause();
+          el.currentTime = 0;
+        } catch (_) {}
+      });
+    }
+
+    /**
+     * Attempts to play the MP3 file for the selected track mode.
+     * Falls back to the soft Web Audio synth pad if the MP3 cannot play or is missing.
+     */
+    function playTrackMedia(trackMode, remainingSeconds = 30) {
+      stopAllMp3Tracks();
+      stopGentlePad();
+
+      const audioEl = getTrackAudioElement(trackMode);
+      if (!audioEl) {
+        startGentlePad(trackMode);
+        return;
+      }
+
+      try {
+        if (trackMode === "always") {
+          const elapsedFrom30 = Math.max(0, 30 - remainingSeconds);
+          if (Number.isFinite(audioEl.duration) && audioEl.duration > 0) {
+            audioEl.currentTime = Math.min(elapsedFrom30, Math.max(0, audioEl.duration - 0.5));
+          } else {
+            audioEl.currentTime = elapsedFrom30;
+          }
+          audioEl.loop = false;
+
+          alwaysAutoStopTimeout = setTimeout(() => {
+            if (currentTrackMode === "always" && isAudioPlaying) {
+              stopAllMp3Tracks();
+              stopGentlePad();
+              isAudioPlaying = false;
+              updateAudioUI();
+            }
+          }, Math.max(0, remainingSeconds) * 1000);
+        } else {
+          audioEl.currentTime = 0;
+          audioEl.loop = true;
+        }
+
+        const playPromise = audioEl.play();
+        if (playPromise && typeof playPromise.then === "function") {
+          playPromise.catch(() => {
+            // Fallback to gentle ambient pad if MP3 isn't loaded or autoplay is restricted
+            startGentlePad(trackMode);
+          });
+        }
+      } catch (_) {
+        startGentlePad(trackMode);
+      }
+    }
+
+    /**
+     * Displays a non-blocking toast message instead of alert().
+     */
+    function showToast(message) {
+      const toastEl = document.getElementById("toast-box");
+      if (!toastEl) return;
+      toastEl.textContent = message;
+      toastEl.classList.remove("hidden");
+
+      if (toastTimeout) {
+        clearTimeout(toastTimeout);
+      }
+      toastTimeout = setTimeout(() => {
+        toastEl.classList.add("hidden");
+      }, 2800);
+    }
+
+    /**
+     * Soft Web Audio ambient pad so audio playback has a gentle chime/pad
+     * even without an external audio file, while pairing with the 30s chorus timer.
+     */
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function startGentlePad(trackMode = "always") {
+      try {
+        const ctx = ensureAudioContext();
+        if (!ctx || ambientGain) return;
+
+        const now = ctx.currentTime;
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.exponentialRampToValueAtTime(
+          trackMode === "sa-bawat-sandali" ? 0.038 : 0.045,
+          now + 1.5
+        );
+        master.connect(ctx.destination);
+
+        // Warm major-9th harmonic chord for "Always" vs. intimate soft chord for "Sa Bawat Sandali"
+        const freqs =
+          trackMode === "sa-bawat-sandali"
+            ? [220.0, 277.18, 329.63, 415.3, 493.88]
+            : [261.63, 329.63, 392.0, 493.88, 587.33];
+
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const voiceGain = ctx.createGain();
+          osc.type = idx % 2 === 0 ? "sine" : "triangle";
+          osc.frequency.setValueAtTime(f, now);
+
+          voiceGain.gain.setValueAtTime(0.18 / freqs.length, now);
+          osc.connect(voiceGain);
+          voiceGain.connect(master);
+          osc.start(now);
+          osc._voiceGain = voiceGain;
+          osc._osc = osc;
+        });
+
+        ambientGain = master;
+      } catch (err) {
+        console.warn("Audio pad notice:", err);
+      }
+    }
+
+    function stopGentlePad() {
+      try {
+        if (ambientGain && audioCtx) {
+          const now = audioCtx.currentTime;
+          ambientGain.gain.cancelScheduledValues(now);
+          ambientGain.gain.setValueAtTime(Math.max(0.0001, ambientGain.gain.value), now);
+          ambientGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+          const ref = ambientGain;
+          setTimeout(() => {
+            try {
+              ref.disconnect();
+            } catch (_) {}
+          }, 400);
+          ambientGain = null;
+        }
+      } catch (err) {
+        console.warn("Stop audio pad notice:", err);
+      }
+    }
+
+    function updateAudioUI() {
+      const playIcon = document.getElementById("audio-icon-play");
+      const pauseIcon = document.getElementById("audio-icon-pause");
+      const label = document.getElementById("audio-btn-label");
+      const ping = document.getElementById("music-ping");
+      const titleEl = document.getElementById("now-playing-title");
+      const subtitleEl = document.getElementById("now-playing-subtitle");
+      const badgeEl = document.getElementById("chorus-timer-badge");
+
+      if (currentTrackMode === "sa-bawat-sandali") {
+        if (titleEl) titleEl.textContent = "Sa Bawat Sandali";
+        if (subtitleEl) subtitleEl.textContent = " • Letter Ambience";
+        if (badgeEl) badgeEl.classList.add("hidden");
+      } else {
+        if (titleEl) titleEl.textContent = "Always";
+        if (subtitleEl) subtitleEl.textContent = " • Daniel Caesar (Chorus)";
+        if (badgeEl) badgeEl.classList.remove("hidden");
+      }
+
+      if (isAudioPlaying) {
+        playIcon?.classList.add("hidden");
+        pauseIcon?.classList.remove("hidden");
+        if (label) label.textContent = "Playing";
+        ping?.classList.add("animate-ping");
+      } else {
+        playIcon?.classList.remove("hidden");
+        pauseIcon?.classList.add("hidden");
+        if (label) label.textContent = "Paused";
+        ping?.classList.remove("animate-ping");
+      }
+    }
+
+    function formatTimer(sec) {
+      const clamped = Math.max(0, sec);
+      const mins = Math.floor(clamped / 60);
+      const rem = clamped % 60;
+      return `${mins}:${rem < 10 ? "0" : ""}${rem}`;
+    }
+
+    /**
+     * Starts/resumes the 30-second "Always" chorus countdown and gentle harmonic pad.
+     */
+    function startChorusSequence() {
+      const badge = document.getElementById("chorus-timer-badge");
+      if (chorusInterval) {
+        clearInterval(chorusInterval);
+        chorusInterval = null;
+      }
+
+      currentTrackMode = "always";
+      if (chorusSecondsRemaining <= 0) {
+        chorusSecondsRemaining = 30;
+      }
+      if (badge) {
+        badge.textContent = formatTimer(chorusSecondsRemaining);
+      }
+
+      isAudioPlaying = true;
+      playTrackMedia("always", chorusSecondsRemaining);
+      updateAudioUI();
+
+      chorusInterval = setInterval(() => {
+        if (!isAudioPlaying) return;
+
+        chorusSecondsRemaining -= 1;
+        if (badge) {
+          badge.textContent = formatTimer(Math.max(0, chorusSecondsRemaining));
+        }
+
+        if (chorusSecondsRemaining <= 0) {
+          clearInterval(chorusInterval);
+          chorusInterval = null;
+          stopAllMp3Tracks();
+          stopGentlePad();
+          isAudioPlaying = false;
+          updateAudioUI();
+          if (badge) badge.textContent = "0:00";
+          showToast("30s chorus finished — read the sticky note or open the notebook.");
+        }
+      }, 1000);
+    }
+
+    /**
+     * Stops the "Always" chorus timer/sound and switches to "Sa Bawat Sandali" while reading.
+     */
+    function switchToSaBawatSandali() {
+      if (chorusInterval) {
+        clearInterval(chorusInterval);
+        chorusInterval = null;
+      }
+      currentTrackMode = "sa-bawat-sandali";
+      isAudioPlaying = true;
+      playTrackMedia("sa-bawat-sandali");
+      updateAudioUI();
+    }
+
+    /**
+     * Renders a single vintage notebook page with optional page-flip animation.
+     */
+    function renderNotebookPage(index, flipDirection = null) {
+      const clampedIndex = Math.max(0, Math.min(NOTEBOOK_PAGES.length - 1, index));
+      currentSpreadIndex = clampedIndex;
+      const pageData = NOTEBOOK_PAGES[currentSpreadIndex];
+
+      const spreadEl = document.getElementById("notebook-spread");
+      const labelEl = document.getElementById("page-label");
+      const numEl = document.getElementById("page-num");
+      const contentEl = document.getElementById("page-content");
+      const signoffEl = document.getElementById("last-page-latin-signoff");
+      const counterEl = document.getElementById("page-counter");
+      const prevBtn = document.getElementById("prev-spread-btn");
+      const nextBtn = document.getElementById("next-spread-btn");
+      const dotsContainer = document.getElementById("spread-dots");
+
+      if (spreadEl && flipDirection) {
+        spreadEl.classList.remove("flip-next", "flip-prev");
+        void spreadEl.offsetWidth;
+        spreadEl.classList.add(flipDirection === "next" ? "flip-next" : "flip-prev");
+      }
+
+      if (labelEl) labelEl.textContent = pageData.label;
+      if (numEl) numEl.textContent = pageData.number;
+
+      if (contentEl) {
+        contentEl.innerHTML = "";
+        contentEl.scrollTop = 0;
+
+        if (pageData.hasLatinSignoff) {
+          contentEl.classList.add("hidden");
+          signoffEl?.classList.remove("hidden");
+        } else {
+          contentEl.classList.remove("hidden");
+          signoffEl?.classList.add("hidden");
+          pageData.paragraphs.forEach((text) => {
+            const p = document.createElement("p");
+            p.textContent = text;
+            contentEl.appendChild(p);
+          });
+        }
+      }
+
+      if (counterEl) {
+        counterEl.textContent = `Page ${currentSpreadIndex + 1} / ${NOTEBOOK_PAGES.length}`;
+      }
+
+      if (prevBtn) prevBtn.disabled = currentSpreadIndex === 0;
+      if (nextBtn) nextBtn.disabled = currentSpreadIndex === NOTEBOOK_PAGES.length - 1;
+
+      if (dotsContainer) {
+        dotsContainer.innerHTML = "";
+        NOTEBOOK_PAGES.forEach((_, idx) => {
+          const dot = document.createElement("button");
+          dot.type = "button";
+          dot.setAttribute("aria-label", `Go to page ${idx + 1}`);
+          dot.className =
+            idx === currentSpreadIndex
+              ? "w-2.5 h-2.5 rounded-full bg-amber-300 transition-all scale-110"
+              : "w-2 h-2 rounded-full bg-white/30 hover:bg-white/60 transition-all";
+          dot.addEventListener("click", () => {
+            const dir = idx > currentSpreadIndex ? "next" : idx < currentSpreadIndex ? "prev" : null;
+            renderNotebookPage(idx, dir);
+          });
+          dotsContainer.appendChild(dot);
+        });
+      }
+    }
+
+    function openNotebookStage() {
+      const galaxyStage = document.getElementById("galaxy-stage");
+      const notebookStage = document.getElementById("notebook-stage");
+      const backBtn = document.getElementById("back-to-galaxy-btn");
+
+      galaxyStage?.classList.add("hidden");
+      notebookStage?.classList.remove("hidden");
+      backBtn?.classList.remove("hidden");
+
+      switchToSaBawatSandali();
+      renderNotebookPage(0, null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function returnToGalaxyStage() {
+      const galaxyStage = document.getElementById("galaxy-stage");
+      const notebookStage = document.getElementById("notebook-stage");
+      const backBtn = document.getElementById("back-to-galaxy-btn");
+
+      notebookStage?.classList.add("hidden");
+      backBtn?.classList.add("hidden");
+      galaxyStage?.classList.remove("hidden");
+
+      startChorusSequence();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    /**
+     * Realistic 2D twinkling starfield over the 3D galaxy.
+     */
+    function initRealisticStarfield() {
+      const canvas = document.getElementById("realistic-stars-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      let stars = [];
+      const starCount = 160;
+
+      function resizeStars() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        stars = Array.from({ length: starCount }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: Math.random() * 1.45 + 0.35,
+          baseAlpha: Math.random() * 0.65 + 0.25,
+          speed: Math.random() * 0.025 + 0.008,
+          phase: Math.random() * Math.PI * 2,
+          driftX: (Math.random() - 0.5) * 0.12,
+          driftY: (Math.random() - 0.5) * 0.12,
+        }));
+      }
+
+      resizeStars();
+      window.addEventListener("resize", resizeStars);
+
+      function drawStars(time) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          s.x += s.driftX;
+          s.y += s.driftY;
+          if (s.x < 0) s.x = canvas.width;
+          if (s.x > canvas.width) s.x = 0;
+          if (s.y < 0) s.y = canvas.height;
+          if (s.y > canvas.height) s.y = 0;
+
+          const twinkle = 0.5 + 0.5 * Math.sin(time * 0.0015 * (s.speed * 60) + s.phase);
+          const alpha = Math.max(0.08, Math.min(1, s.baseAlpha * (0.55 + twinkle * 0.75)));
+
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 250, 235, ${alpha.toFixed(3)})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(drawStars);
+      }
+
+      requestAnimationFrame(drawStars);
+    }
+
+    /**
+     * Interactive 3D Galaxy using Three.js with drag orbit, zoom, and star spark on tap.
+     */
+    function initGalaxy() {
+      const canvas = document.getElementById("galaxy-canvas");
+      if (!canvas || typeof THREE === "undefined") return;
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x05070f, 0.022);
+
+      const camera = new THREE.PerspectiveCamera(
+        58,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000
+      );
+      camera.position.set(0, 5.2, 10.5);
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        alpha: true,
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      // Create soft circular star sprite texture procedurally so stars look round and luminous
+      const spriteCanvas = document.createElement("canvas");
+      spriteCanvas.width = 64;
+      spriteCanvas.height = 64;
+      const sCtx = spriteCanvas.getContext("2d");
+      const grad = sCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grad.addColorStop(0.0, "rgba(255, 255, 255, 1)");
+      grad.addColorStop(0.25, "rgba(255, 248, 225, 0.9)");
+      grad.addColorStop(0.6, "rgba(180, 210, 255, 0.28)");
+      grad.addColorStop(1.0, "rgba(0, 0, 0, 0)");
+      sCtx.fillStyle = grad;
+      sCtx.fillRect(0, 0, 64, 64);
+      const starTexture = new THREE.CanvasTexture(spriteCanvas);
+
+      const galaxyGroup = new THREE.Group();
+      scene.add(galaxyGroup);
+
+      // Tilt galaxy slightly for a richer 3D perspective
+      galaxyGroup.rotation.z = 0.24;
+      galaxyGroup.rotation.x = 0.28;
+
+      const count = 8500;
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+
+      const coreColor = new THREE.Color("#fff4cc");
+      const warmArmColor = new THREE.Color("#fde68a");
+      const blueArmColor = new THREE.Color("#7dd3fc");
+      const outerNebulaColor = new THREE.Color("#818cf8");
+
+      const branches = 5;
+      const radius = 9.5;
+
+      for (let i = 0; i < count; i++) {
+        const i3 = i * 3;
+        const r = Math.pow(Math.random(), 1.55) * radius;
+        const branchAngle = ((i % branches) / branches) * Math.PI * 2;
+        const spinAngle = r * 0.72;
+
+        const curveFactor = 0.25 + (r / radius) * 0.85;
+        const randomX =
+          Math.pow(Math.random(), 2.2) * (Math.random() < 0.5 ? 1 : -1) * curveFactor;
+        const randomY =
+          ((Math.random() - 0.5) * 0.9) / (1 + r * 0.45) +
+          (Math.random() - 0.5) * 0.08;
+        const randomZ =
+          Math.pow(Math.random(), 2.2) * (Math.random() < 0.5 ? 1 : -1) * curveFactor;
+
+        positions[i3] = Math.cos(branchAngle + spinAngle) * r + randomX;
+        positions[i3 + 1] = randomY;
+        positions[i3 + 2] = Math.sin(branchAngle + spinAngle) * r + randomZ;
+
+        const mixed = coreColor.clone();
+        const normR = r / radius;
+        if (normR < 0.22) {
+          mixed.lerp(warmArmColor, normR / 0.22);
+        } else if (normR < 0.62) {
+          mixed.set(warmArmColor).lerp(blueArmColor, (normR - 0.22) / 0.4);
+        } else {
+          mixed.set(blueArmColor).lerp(outerNebulaColor, (normR - 0.62) / 0.38);
+        }
+
+        colors[i3] = mixed.r;
+        colors[i3 + 1] = mixed.g;
+        colors[i3 + 2] = mixed.b;
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+      const material = new THREE.PointsMaterial({
+        size: 0.14,
+        map: starTexture,
+        sizeAttenuation: true,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+
+      const points = new THREE.Points(geometry, material);
+      galaxyGroup.add(points);
+
+      // Luminous Galactic Core Glow
+      const coreGeo = new THREE.SphereGeometry(0.65, 32, 32);
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: "#ffebb3",
+        transparent: true,
+        opacity: 0.24,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      galaxyGroup.add(coreMesh);
+
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+      let rotVelX = 0;
+      let rotVelY = 0.0014;
+      let targetDistance = 11.2;
+
+      function onPointerDown(e) {
+        const pt = e.touches ? e.touches[0] : e;
+        isDragging = true;
+        prevX = pt.clientX;
+        prevY = pt.clientY;
+        rotVelX = 0;
+        rotVelY = 0;
+      }
+
+      function onPointerMove(e) {
+        if (!isDragging) return;
+        const pt = e.touches ? e.touches[0] : e;
+        const dx = pt.clientX - prevX;
+        const dy = pt.clientY - prevY;
+        prevX = pt.clientX;
+        prevY = pt.clientY;
+
+        rotVelY = dx * 0.0045;
+        rotVelX = dy * 0.0045;
+
+        galaxyGroup.rotation.y += rotVelY;
+        galaxyGroup.rotation.x = Math.max(
+          -1.15,
+          Math.min(1.15, galaxyGroup.rotation.x + rotVelX)
+        );
+      }
+
+      function onPointerUp(e) {
+        if (!isDragging) return;
+        isDragging = false;
+        const pt = e.changedTouches ? e.changedTouches[0] : e;
+        if (pt && Math.abs(pt.clientX - prevX) < 4 && Math.abs(pt.clientY - prevY) < 4) {
+          showToast("A star sparked across the galaxy ✨");
+        }
+      }
+
+      function onWheel(e) {
+        e.preventDefault();
+        targetDistance = Math.max(4.5, Math.min(18, targetDistance + e.deltaY * 0.006));
+      }
+
+      canvas.addEventListener("mousedown", onPointerDown);
+      window.addEventListener("mousemove", onPointerMove);
+      window.addEventListener("mouseup", onPointerUp);
+
+      canvas.addEventListener("touchstart", onPointerDown, { passive: true });
+      window.addEventListener("touchmove", onPointerMove, { passive: true });
+      window.addEventListener("touchend", onPointerUp, { passive: true });
+
+      canvas.addEventListener("wheel", onWheel, { passive: false });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const elapsed = clock.getElapsedTime();
+
+        if (!isDragging) {
+          points.rotation.y += rotVelY + 0.0011;
+          galaxyGroup.rotation.x += rotVelX;
+          rotVelX *= 0.94;
+          rotVelY *= 0.94;
+        }
+
+        const pulse = 1 + Math.sin(elapsed * 1.6) * 0.08;
+        coreMesh.scale.setScalar(pulse);
+        galaxyGroup.position.y = Math.sin(elapsed * 0.55) * 0.16;
+
+        const currentDist = camera.position.length();
+        const nextDist = currentDist + (targetDistance - currentDist) * 0.08;
+        const dir = camera.position.clone().normalize();
+        camera.position.copy(dir.multiplyScalar(nextDist));
+        camera.lookAt(0, 0, 0);
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initGalaxy();
+      initRealisticStarfield();
+      startChorusSequence();
+
+      document
+        .getElementById("open-notebook-from-sticky-btn")
+        ?.addEventListener("click", openNotebookStage);
+
+      document
+        .getElementById("back-to-galaxy-btn")
+        ?.addEventListener("click", returnToGalaxyStage);
+
+      document.getElementById("prev-spread-btn")?.addEventListener("click", () => {
+        if (currentSpreadIndex > 0) {
+          renderNotebookPage(currentSpreadIndex - 1, "prev");
+        }
+      });
+
+      document.getElementById("next-spread-btn")?.addEventListener("click", () => {
+        if (currentSpreadIndex < NOTEBOOK_PAGES.length - 1) {
+          renderNotebookPage(currentSpreadIndex + 1, "next");
+        }
+      });
+
+      document.getElementById("toggle-audio-btn")?.addEventListener("click", () => {
+        if (isAudioPlaying) {
+          isAudioPlaying = false;
+          stopAllMp3Tracks();
+          stopGentlePad();
+          updateAudioUI();
+        } else {
+          if (currentTrackMode === "always" && chorusSecondsRemaining <= 0) {
+            chorusSecondsRemaining = 30;
+          }
+          isAudioPlaying = true;
+          playTrackMedia(currentTrackMode, chorusSecondsRemaining);
+          updateAudioUI();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
